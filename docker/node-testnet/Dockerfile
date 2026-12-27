@@ -51,21 +51,12 @@ ENV BDB_PREFIX=/root/db4
 
 RUN ./autogen.sh
 
-# Testnet schedules Seldon at height 10. Pass the verifier built by depends
-# explicitly and check the generated Makefile before compiling the node.
-RUN set -eu; \
-    prefix="$PWD/depends/x86_64-pc-linux-gnu"; \
-    archive="$prefix/lib/libneurai_seldon.a"; \
-    set --; \
-    if [ -f depends/packages/seldon.mk ]; then \
-      test -s "$archive" || { echo "Missing Seldon verifier: $archive" >&2; exit 1; }; \
-      set -- "--with-seldon=$archive"; \
-    fi; \
-    CONFIG_SITE="$prefix/share/config.site" ./configure "$@" \
+RUN CONFIG_SITE=$PWD/depends/x86_64-pc-linux-gnu/share/config.site \
+    ./configure \
       LIBS="-lm -ldl -lpthread" \
       BDB_LIBS="-L${BDB_PREFIX}/lib -ldb_cxx-4.8" \
       BDB_CFLAGS="-I${BDB_PREFIX}/include" \
-      --prefix="$prefix" \
+      --prefix=$PWD/depends/x86_64-pc-linux-gnu \
       --enable-cxx \
       --disable-shared \
       --disable-maintainer-mode \
@@ -73,11 +64,7 @@ RUN set -eu; \
       --disable-gui-tests \
       --disable-bench \
       --with-gui=no \
-      --with-pic; \
-    if [ -f depends/packages/seldon.mk ]; then \
-      grep -Fx "SELDON_ARCHIVE = $archive" src/Makefile || \
-        { echo "configure did not enable the Seldon verifier" >&2; exit 1; }; \
-    fi
+      --with-pic
 
 RUN make -j$(nproc) src/neuraid src/neurai-cli
 

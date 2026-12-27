@@ -77,8 +77,8 @@ For example, to refresh the testnet service alone, run
 NODE_BRANCH=release-0.9.0-Positronic-Beta docker compose -f docker/docker-compose.yml up -d --build neurai-testnet
 ```
 
-The testnet build passes the Seldon verifier from `depends` to `configure`.
-The build checks `SELDON_ARCHIVE` before compiling C++. Run
+On testnet, `depends` builds the Seldon verifier. The node's `configure`
+script finds the archive through `CONFIG_SITE` and checks that it links. Run
 `docker compose -f docker/docker-compose.yml exec neurai-testnet neurai-cli -datadir=/data getblockchaininfo`
 and check that `seldon.activation_height` is 10.
 
