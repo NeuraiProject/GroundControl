@@ -1,3 +1,4 @@
+import { isSeldonIdentifier } from "./publicSubscription";
 import { AmountUtils } from "./amountUtils";
 
 /** An asset amount in exact base units (1 unit = 100,000,000). */
@@ -21,8 +22,13 @@ export class PaymentUtils {
     const outputs: PaidOutput[] = [];
     (tx.vout ?? []).forEach((output, n: number) => {
       const scriptPubKey = output.scriptPubKey;
+      // A Seldon deposit locks value in a carrier. Only the separate
+      // transparent withdrawal output can pay a subscribed address.
+      if (scriptPubKey?.type === "nulldata" || /^6a/i.test(scriptPubKey?.hex ?? "")) return;
       const asset = scriptPubKey?.asset?.name ? { name: scriptPubKey.asset.name, amount: AmountUtils.toBaseUnits(scriptPubKey.asset.amount) } : undefined;
-      for (const address of scriptPubKey?.addresses ?? (scriptPubKey?.address ? [scriptPubKey.address] : [])) {
+      const destinations = Array.isArray(scriptPubKey?.addresses) && scriptPubKey.addresses.length ? scriptPubKey.addresses : [scriptPubKey?.address];
+      for (const address of destinations) {
+        if (typeof address !== "string" || !address || isSeldonIdentifier(address)) continue;
         outputs.push({ n, address, sat: AmountUtils.toBaseUnits(output.value), ...(asset ? { asset } : {}) });
       }
     });

@@ -1,7 +1,8 @@
-# ── Stage 1: Build ─────────────────────────────────────────────────────────
+# syntax=docker/dockerfile:1.18
 FROM debian:12 AS builder
 
 ARG DEBIAN_FRONTEND=noninteractive
+ARG BRANCH=main
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     autoconf \
@@ -23,24 +24,21 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ninja-build \
     pkg-config \
     python3 \
+    xz-utils \
     unzip \
     wget \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /root
-
-# Pinned to the mainnet release tag (same code as the prebuilt
-# neuraiproject/neurai-node:v1.0.7 image used by docker-compose.yml).
-ARG NEURAI_REF=1.0.7
-RUN git clone --depth 1 --branch "${NEURAI_REF}" \
-    https://github.com/NeuraiProject/Neurai.git
+# Resolve the branch on each build so a cached clone cannot mask a new tip.
+ADD --keep-git-dir=true https://github.com/NeuraiProject/Neurai.git?branch=${BRANCH} /root/Neurai
 
 WORKDIR /root/Neurai/depends
 
 # NO_QT=1 — skip building Qt and its transitive deps in depends/. Saves
 # ~30-50 min off the build. ZMQ is still built by depends/ as usual and
 # linked statically into neuraid.
-RUN make HOST=x86_64-pc-linux-gnu NO_QT=1 -j$(nproc)
+RUN make HOST=x86_64-pc-linux-gnu NO_QT=1 FALLBACK_DOWNLOAD_PATH=https://bitcoincore.org/depends-sources -j$(nproc)
 
 WORKDIR /root/Neurai
 

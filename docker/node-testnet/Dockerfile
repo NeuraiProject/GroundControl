@@ -1,12 +1,8 @@
-# ── Stage 1: Build ─────────────────────────────────────────────────────────
-# Testnet runs the DePIN branch (Neurai 2.0.0): there is no up-to-date prebuilt
-# image for it (neuraiproject/neurai-node-testnet only ships 1.0.6, which predates
-# the testnet reset), so build neuraid from source. Mirrors the upstream
-# doc/docker/Dockerfile-Linux64-qc-depin-testnet: debian:12 for a C++20 compiler,
-# and depends/ now also builds liboqs (post-quantum signatures, needs cmake).
+# syntax=docker/dockerfile:1.18
 FROM debian:12 AS builder
 
 ARG DEBIAN_FRONTEND=noninteractive
+ARG BRANCH=release-0.9.0-Positronic-Beta
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     autoconf \
@@ -33,25 +29,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /root
-
-# Reviewed DePIN-Test revision: the testnet restarted on 2026-11-05 (genesis
-# 000000c7…2dc77d, protocol 70031; earlier builds are refused by its peers).
-# Pinning the commit also invalidates Docker's source cache when this value
-# changes. Override with --build-arg NEURAI_REF=...
-# to build another commit, tag or branch (moving branches need --no-cache).
-ARG NEURAI_REF=7f1773e538c210212441bd723eb8ea3ba99a00ef
-RUN git init Neurai \
- && cd Neurai \
- && git remote add origin https://github.com/NeuraiProject/Neurai.git \
- && git fetch --depth 1 origin "${NEURAI_REF}" \
- && git checkout --detach FETCH_HEAD
+# Resolve the branch on each build so a cached clone cannot mask a new tip.
+ADD --keep-git-dir=true https://github.com/NeuraiProject/Neurai.git?branch=${BRANCH} /root/Neurai
 
 WORKDIR /root/Neurai/depends
 
 # NO_QT=1 — skip building Qt and its transitive deps in depends/. Saves
 # ~30-50 min off the build. ZMQ and liboqs are still built by depends/ as
 # usual and linked statically into neuraid.
-RUN make HOST=x86_64-pc-linux-gnu NO_QT=1 -j$(nproc)
+RUN make HOST=x86_64-pc-linux-gnu NO_QT=1 FALLBACK_DOWNLOAD_PATH=https://bitcoincore.org/depends-sources -j$(nproc)
 
 WORKDIR /root/Neurai
 
@@ -59,6 +45,10 @@ RUN contrib/install_db4.sh ../
 
 ENV BDB_PREFIX=/root/db4
 
+# The current node selects the Seldon archive via depends' config.site.
+RUN if [ -f depends/packages/seldon.mk ]; then \
+      test -s depends/x86_64-pc-linux-gnu/lib/libneurai_seldon.a; \
+    fi
 RUN ./autogen.sh
 
 # LIBS — the static liboqs needs libm/libdl/libpthread for configure's checks.

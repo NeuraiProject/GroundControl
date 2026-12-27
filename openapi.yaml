@@ -2,7 +2,7 @@ openapi: 3.0.0
 info:
   title: GroundControl push server API for NeuraiWallet
   description: Push notifications server that watches the Neurai chain for incoming on-chain payments and dispatches FCM/APNs pushes to subscribed wallets.
-  version: 0.0.14
+  version: 0.0.15
 servers:
   - url: http://localhost:3001
   - url: https://groundcontrol.neurai.org
@@ -22,10 +22,12 @@ paths:
                 - chain
               properties:
                 addresses:
+                  description: Public transparent addresses only. Never send private addresses or read keys.
                   type: array
                   items:
                     type: string
                 txids:
+                  description: Public transaction IDs. A subscription links each ID to the device token.
                   type: array
                   items:
                     type: string
@@ -38,6 +40,8 @@ paths:
       responses:
         "201":
           description: Created
+        "400":
+          description: Invalid chain or private Seldon identifier
 
   /unsubscribe:
     post:
@@ -54,10 +58,12 @@ paths:
                 - chain
               properties:
                 addresses:
+                  description: Public transparent addresses only. Never send private addresses or read keys.
                   type: array
                   items:
                     type: string
                 txids:
+                  description: Public transaction IDs. A subscription links each ID to the device token.
                   type: array
                   items:
                     type: string
@@ -70,6 +76,8 @@ paths:
       responses:
         "201":
           description: Created
+        "400":
+          description: Invalid chain or private Seldon identifier
 
   /ping:
     get:

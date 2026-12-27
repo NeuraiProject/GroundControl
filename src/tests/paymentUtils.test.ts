@@ -110,3 +110,11 @@ describe("PaymentUtils", () => {
     });
   });
 });
+
+it("reports only a transparent Seldon payout, even with no transparent inputs", () => {
+  const carrier = { value: 1, scriptPubKey: { hex: "6a4d120e534c4431", addresses: [MINE] } };
+  expect(PaymentUtils.outputs({ vin: [], vout: [carrier] })).toEqual([]);
+  const payout = { value: "1.00000001", scriptPubKey: { addresses: [], address: MINE } };
+  expect(PaymentUtils.outputs({ vin: [], vout: [carrier, payout] })).toEqual([{ address: MINE, n: 1, sat: 100000001n }]);
+  expect(PaymentUtils.outputs({ vout: [{ value: 1, scriptPubKey: { address: "xsel534c4131" + "0".repeat(2584) } }] })).toEqual([]);
+});

@@ -9,11 +9,15 @@ export type paths = {
       responses: {
         /** Created */
         201: unknown;
+        /** Invalid chain or private Seldon identifier */
+        400: unknown;
       };
       requestBody: {
         content: {
           "application/json": {
+            /** @description Public transparent addresses only. Never send private addresses or read keys. */
             addresses?: string[];
+            /** @description Public transaction IDs. A subscription links each ID to the device token. */
             txids?: string[];
             token: string;
             os: string;
@@ -28,11 +32,15 @@ export type paths = {
       responses: {
         /** Created */
         201: unknown;
+        /** Invalid chain or private Seldon identifier */
+        400: unknown;
       };
       requestBody: {
         content: {
           "application/json": {
+            /** @description Public transparent addresses only. Never send private addresses or read keys. */
             addresses?: string[];
+            /** @description Public transaction IDs. A subscription links each ID to the device token. */
             txids?: string[];
             token: string;
             os: string;

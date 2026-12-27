@@ -58,7 +58,7 @@ If Nginx runs in another container, connect it to the same Docker network and us
 | Chain   | Node                                                                                           | RPC   | ZMQ   |
 | ------- | ---------------------------------------------------------------------------------------------- | ----- | ----- |
 | mainnet | `neuraiproject/neurai-node:v1.0.7` + `node-mainnet/neurai.conf`                                | 19001 | 28332 |
-| testnet | Neurai 2.0.0, `DePIN-Test` commit `7f1773e538c210212441bd723eb8ea3ba99a00ef` (`node-testnet/`) | 19101 | 28332 |
+| testnet | `NODE_BRANCH` (default `release-0.9.0-Positronic-Beta`) | 19101 | 28332 |
 
 Run the following commands from the repository root to update the bundled nodes. If you ran a testnet node before 2026-11-05, read the testnet reset notes below first:
 
@@ -68,7 +68,24 @@ docker compose -f docker/docker-compose.yml build neurai-testnet
 docker compose -f docker/docker-compose.yml up -d --build
 ```
 
-Testnet is pinned to a reviewed upstream commit: update `NEURAI_REF` in `docker/node-testnet/Dockerfile` when adopting new consensus changes. This also invalidates the cached source checkout. To try another revision without editing the default, use `docker compose -f docker/docker-compose.yml build --build-arg NEURAI_REF=<commit-or-tag> neurai-testnet`. A moving branch requires `--no-cache` to fetch its latest code.
+Set `NODE_BRANCH` in the Compose environment to select a GitHub branch.
+BuildKit resolves its tip on each build. Use a recent Docker installation with
+Dockerfile frontend 1.18 or later. Mainnet continues to use the release image.
+For example, to refresh the testnet service alone, run
+
+```sh
+NODE_BRANCH=release-0.9.0-Positronic-Beta docker compose -f docker/docker-compose.yml up -d --build neurai-testnet
+```
+
+### Seldon notifications
+
+GroundControl monitors public transaction IDs and transparent outputs only.
+A withdrawal can trigger the usual alert for the public payout address.
+A deposit or a private transfer can be tracked by its public transaction ID.
+Subscribing to an ID links that transaction to the device token. Only request
+this explicitly. Scan incoming notes locally in the wallet. Never submit SLA1
+addresses, viewing keys, audit keys or proofs to a push service.
+
 
 ### Node indexes
 
@@ -81,11 +98,11 @@ Testnet also enables:
 - `channelmessageindex=1` — NIP-048 asset channel messages, independent of the node wallet.
 - `prune=0` — retain the block and undo data needed to build these indexes.
 
-The silent-payment and channel-message indexes catch up at startup on an unpruned node. They make the corresponding RPC/REST queries available; GroundControl's workers still notify subscriptions by transaction output address and do not scan silent-payment tweaks or send channel-message notifications. See the [upstream index and upgrade notes](https://github.com/NeuraiProject/Neurai/blob/7f1773e538c210212441bd723eb8ea3ba99a00ef/doc/release-notes.md#indexes-and-rest).
+The silent-payment and channel-message indexes catch up at startup on an unpruned node. They make the corresponding RPC/REST queries available; GroundControl's workers still notify subscriptions by transaction output address and do not scan silent-payment tweaks or send channel-message notifications. See the [upstream index and upgrade notes](https://github.com/NeuraiProject/Neurai/blob/release-0.9.0-Positronic-Beta/doc/release-notes.md#indexes-and-rest).
 
 ### Testnet reset of 2026-11-05
 
-The testnet restarted from a new genesis block (`000000c710413a4265a996d30c86043aedef6a563900f1bc43fea61d5b2dc77d`) and requires protocol 70031, so nodes built from earlier commits are refused by its peers. The node also refuses to start on the data directory of the previous testnet (wrong genesis block), so the compose file now mounts a new volume, `neurai_testnet_20261105_data`, and the testnet node syncs the new chain from scratch. See the [upstream testnet reset notes](https://github.com/NeuraiProject/Neurai/blob/7f1773e538c210212441bd723eb8ea3ba99a00ef/doc/release-notes.md#testnet-reset).
+The testnet restarted from a new genesis block (`000000c710413a4265a996d30c86043aedef6a563900f1bc43fea61d5b2dc77d`) and requires protocol 70031, so nodes built from earlier commits are refused by its peers. The node also refuses to start on the data directory of the previous testnet (wrong genesis block), so the compose file now mounts a new volume, `neurai_testnet_20261105_data`, and the testnet node syncs the new chain from scratch. See the [upstream testnet reset notes](https://github.com/NeuraiProject/Neurai/blob/release-0.9.0-Positronic-Beta/doc/release-notes.md#testnet-reset).
 
 ```shell
 docker compose -f docker/docker-compose.yml build neurai-testnet

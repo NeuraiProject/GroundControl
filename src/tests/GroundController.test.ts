@@ -225,6 +225,19 @@ describe("GroundController", () => {
       };
     });
 
+    it.each(["xsel534c4131", "xsview1", "xsaudit1"])("rejects a mixed batch containing %s without writing it", async (prefix) => {
+      const secret = prefix + "a".repeat(410);
+      mockRequest.body.addresses.push(secret);
+      await groundController.majorTomToGroundControl(mockRequest, mockResponse, mockNext);
+      expect(mockResponse.status).toHaveBeenCalledWith(400);
+      expect(mockResponse.send).toHaveBeenCalledWith("Use transparent addresses or public transaction IDs only");
+      expect(mockQueryBuilder.values).not.toHaveBeenCalled();
+      mockRequest.body.addresses = [];
+      mockRequest.body.txids = [secret];
+      await groundController.unsubscribe(mockRequest, mockResponse, mockNext);
+      expect(mockRepository.findOneBy).not.toHaveBeenCalled();
+    });
+
     it("should save addresses and txids with one INSERT IGNORE each", async () => {
       await groundController.majorTomToGroundControl(mockRequest, mockResponse, mockNext);
 

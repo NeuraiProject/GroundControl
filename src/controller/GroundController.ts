@@ -9,6 +9,7 @@ import { PushLog } from "../entity/PushLog";
 import { KeyValue } from "../entity/KeyValue";
 import dataSource from "../data-source";
 import { paths, components } from "../openapi/api";
+import { isSeldonIdentifier } from "../utils/publicSubscription";
 import { ADDRESS_IGNORE_LIST } from "../address-ignore-list";
 require("dotenv").config();
 const pck = require("../../package.json");
@@ -123,13 +124,18 @@ export class GroundController {
       response.status(400).send("chain must be 'mainnet' or 'testnet'");
       return;
     }
+    // Refuse the entire batch before logging, querying or storing any part of it.
+    if ([body.token, body.os, ...body.addresses, ...body.txids].some(isSeldonIdentifier)) {
+      response.status(400).send("Use transparent addresses or public transaction IDs only");
+      return;
+    }
     const chain: string = body.chain;
 
     // todo: validate Neurai addresses and txids
     const unique = (value: string, index: number, all: string[]) => typeof value === "string" && all.indexOf(value) === index;
     const addresses = body.addresses.filter(unique).filter((address) => !ADDRESS_IGNORE_LIST.includes(address));
     const txids = body.txids.filter(unique);
-    console.log(body.token, chain, "->", addresses.length, "addresses,", txids.length, "txids");
+    console.log(chain, "->", addresses.length, "addresses,", txids.length, "txids");
 
     // One INSERT IGNORE per table rather than a query per row: wallets re-send their whole address list after a
     // database reset (see `getInstanceId`), and rows already subscribed are skipped by the unique indexes.
@@ -168,6 +174,11 @@ export class GroundController {
 
     if (body.chain !== "mainnet" && body.chain !== "testnet") {
       response.status(400).send("chain must be 'mainnet' or 'testnet'");
+      return;
+    }
+    // Refuse the entire batch before logging, querying or storing any part of it.
+    if ([body.token, body.os, ...body.addresses, ...body.txids].some(isSeldonIdentifier)) {
+      response.status(400).send("Use transparent addresses or public transaction IDs only");
       return;
     }
     const chain: string = body.chain;
