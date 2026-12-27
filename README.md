@@ -77,6 +77,11 @@ For example, to refresh the testnet service alone, run
 NODE_BRANCH=release-0.9.0-Positronic-Beta docker compose -f docker/docker-compose.yml up -d --build neurai-testnet
 ```
 
+The testnet build passes the Seldon verifier from `depends` to `configure`.
+The build checks `SELDON_ARCHIVE` before compiling C++. Run
+`docker compose -f docker/docker-compose.yml exec neurai-testnet neurai-cli -datadir=/data getblockchaininfo`
+and check that `seldon.activation_height` is 10.
+
 ### Seldon notifications
 
 GroundControl monitors public transaction IDs and transparent outputs only.

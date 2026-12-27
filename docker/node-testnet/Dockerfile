@@ -37,7 +37,11 @@ WORKDIR /root/Neurai/depends
 # NO_QT=1 — skip building Qt and its transitive deps in depends/. Saves
 # ~30-50 min off the build. ZMQ and liboqs are still built by depends/ as
 # usual and linked statically into neuraid.
-RUN make HOST=x86_64-pc-linux-gnu NO_QT=1 FALLBACK_DOWNLOAD_PATH=https://bitcoincore.org/depends-sources -j$(nproc)
+# Retry interrupted transfers and stalled mirrors before falling back.
+# depends still verifies the pinned SHA256 of each download.
+RUN make HOST=x86_64-pc-linux-gnu NO_QT=1 \
+      build_linux_DOWNLOAD='curl --location --fail --connect-timeout 30 --speed-limit 1 --speed-time 45 --retry 5 --retry-all-errors -o' \
+      FALLBACK_DOWNLOAD_PATH=https://bitcoincore.org/depends-sources -j$(nproc)
 
 WORKDIR /root/Neurai
 
@@ -45,19 +49,23 @@ RUN contrib/install_db4.sh ../
 
 ENV BDB_PREFIX=/root/db4
 
-# The current node selects the Seldon archive via depends' config.site.
-RUN if [ -f depends/packages/seldon.mk ]; then \
-      test -s depends/x86_64-pc-linux-gnu/lib/libneurai_seldon.a; \
-    fi
 RUN ./autogen.sh
 
-# LIBS — the static liboqs needs libm/libdl/libpthread for configure's checks.
-RUN CONFIG_SITE=$PWD/depends/x86_64-pc-linux-gnu/share/config.site \
-    ./configure \
+# Testnet schedules Seldon at height 10. Pass the verifier built by depends
+# explicitly and check the generated Makefile before compiling the node.
+RUN set -eu; \
+    prefix="$PWD/depends/x86_64-pc-linux-gnu"; \
+    archive="$prefix/lib/libneurai_seldon.a"; \
+    set --; \
+    if [ -f depends/packages/seldon.mk ]; then \
+      test -s "$archive" || { echo "Missing Seldon verifier: $archive" >&2; exit 1; }; \
+      set -- "--with-seldon=$archive"; \
+    fi; \
+    CONFIG_SITE="$prefix/share/config.site" ./configure "$@" \
       LIBS="-lm -ldl -lpthread" \
       BDB_LIBS="-L${BDB_PREFIX}/lib -ldb_cxx-4.8" \
       BDB_CFLAGS="-I${BDB_PREFIX}/include" \
-      --prefix=$PWD/depends/x86_64-pc-linux-gnu \
+      --prefix="$prefix" \
       --enable-cxx \
       --disable-shared \
       --disable-maintainer-mode \
@@ -65,7 +73,11 @@ RUN CONFIG_SITE=$PWD/depends/x86_64-pc-linux-gnu/share/config.site \
       --disable-gui-tests \
       --disable-bench \
       --with-gui=no \
-      --with-pic
+      --with-pic; \
+    if [ -f depends/packages/seldon.mk ]; then \
+      grep -Fx "SELDON_ARCHIVE = $archive" src/Makefile || \
+        { echo "configure did not enable the Seldon verifier" >&2; exit 1; }; \
+    fi
 
 RUN make -j$(nproc) src/neuraid src/neurai-cli
 
